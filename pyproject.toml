@@ -1,10 +1,69 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
 [project]
-name = "streamlit-gantt-app"
-version = "0.1.0"
-description = "Add your description here"
+name = "streamlit-interactive-gantt"
+version = "0.2.0"
+description = "Interactive drag-and-drop Gantt Chart component for Streamlit with full pandas compatibility."
 readme = "README.md"
-requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "EnzoAmbrosio" },
+]
+requires-python = ">=3.10"
+keywords = [
+    "streamlit",
+    "streamlit-component",
+    "gantt",
+    "gantt-chart",
+    "drag-and-drop",
+    "pandas",
+    "timeline",
+    "project-management",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
 dependencies = [
-    "pandas>=3.1.2",
-    "streamlit>=1.68.0",
+    "pandas>=2.0.0",
+    "streamlit>=1.35.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/EnzoAmbrosio/streamlit-interactive-gantt"
+Repository = "https://github.com/EnzoAmbrosio/streamlit-interactive-gantt"
+Issues = "https://github.com/EnzoAmbrosio/streamlit-interactive-gantt/issues"
+Changelog = "https://github.com/EnzoAmbrosio/streamlit-interactive-gantt/blob/main/CHANGELOG.md"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["streamlit_gantt"]
+artifacts = [
+    "streamlit_gantt/frontend/dist/**",
+    "streamlit_gantt/py.typed",
+]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "streamlit_gantt/**/*.py",
+    "streamlit_gantt/py.typed",
+    "streamlit_gantt/frontend/dist/**",
+    "LICENSE",
+    "README.md",
 ]

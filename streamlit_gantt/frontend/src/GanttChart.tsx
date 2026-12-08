@@ -11,7 +11,7 @@ import {
   isWeekend,
   parseDate,
 } from "./dateUtils";
-import type { GanttChangeEvent, GanttTask, ViewMode } from "./types";
+import type { GanttChangeEvent, GanttLabels, GanttTask, ViewMode } from "./types";
 import "./GanttChart.css";
 
 const DEFAULT_COLORS = [
@@ -31,8 +31,6 @@ const PX_PER_DAY: Record<ViewMode, number> = {
   month: 9,
 };
 
-const SIDEBAR_WIDTH = 250;
-
 interface DragState {
   taskId: string;
   taskName: string;
@@ -51,9 +49,14 @@ interface GanttChartProps {
   initialViewMode: ViewMode;
   showProgress: boolean;
   showToday: boolean;
+  showToolbar: boolean;
+  showDatesInSidebar: boolean;
+  sidebarWidth: number;
   locale: string;
   rowHeight: number;
   maxBodyHeight?: number | null;
+  colorPalette?: string[] | null;
+  labels: GanttLabels;
   onTasksChange: (tasks: GanttTask[], change: GanttChangeEvent) => void;
 }
 
@@ -78,9 +81,14 @@ export const GanttChart: React.FC<GanttChartProps> = ({
   initialViewMode,
   showProgress,
   showToday,
+  showToolbar,
+  showDatesInSidebar,
+  sidebarWidth,
   locale,
   rowHeight,
   maxBodyHeight,
+  colorPalette,
+  labels,
   onTasksChange,
 }) => {
   const [viewMode, setViewMode] = useState<ViewMode>(initialViewMode);
@@ -99,6 +107,10 @@ export const GanttChart: React.FC<GanttChartProps> = ({
   const canDrag = draggable && !disabled;
   const pxPerDay = PX_PER_DAY[viewMode];
   const today = useMemo(() => getTodayUTC(), []);
+  const palette = useMemo(
+    () => (colorPalette && colorPalette.length > 0 ? colorPalette : DEFAULT_COLORS),
+    [colorPalette]
+  );
 
   // Compute timeline date bounds with comfortable padding
   const { timelineStart, totalDays } = useMemo(() => {
@@ -186,12 +198,12 @@ export const GanttChart: React.FC<GanttChartProps> = ({
     let colorIdx = 0;
     for (const t of tasks) {
       if (t.group && !map.has(t.group)) {
-        map.set(t.group, t.color || DEFAULT_COLORS[colorIdx % DEFAULT_COLORS.length]);
+        map.set(t.group, t.color || palette[colorIdx % palette.length]);
         colorIdx += 1;
       }
     }
     return map;
-  }, [tasks]);
+  }, [tasks, palette]);
 
   const getTaskColor = useCallback(
     (task: GanttTask, index: number): string => {
@@ -199,9 +211,9 @@ export const GanttChart: React.FC<GanttChartProps> = ({
       if (task.group && groupColors.has(task.group)) {
         return groupColors.get(task.group)!;
       }
-      return DEFAULT_COLORS[index % DEFAULT_COLORS.length];
+      return palette[index % palette.length];
     },
-    [groupColors]
+    [groupColors, palette]
   );
 
   // Today marker offset
@@ -241,7 +253,7 @@ export const GanttChart: React.FC<GanttChartProps> = ({
       action: "move" | "resize-start" | "resize-end"
     ) => {
       if (!canDrag) return;
-      if (e.button !== 0) return; // left click / primary pointer only
+      if (e.button !== 0) return;
 
       e.preventDefault();
       e.stopPropagation();
@@ -351,53 +363,63 @@ export const GanttChart: React.FC<GanttChartProps> = ({
     [canDrag, pxPerDay, tasks, onTasksChange]
   );
 
+  const wrapperStyle = {
+    "--gantt-sidebar-width": `${sidebarWidth}px`,
+  } as React.CSSProperties;
+
   // Empty state
   if (tasks.length === 0) {
     return (
-      <div className="gantt-wrapper gantt-empty">
-        <p>Nenhuma tarefa configurada. Adicione tarefas nos controles para visualizar o Gantt.</p>
+      <div className="gantt-wrapper gantt-empty" style={wrapperStyle}>
+        <p>{labels.empty_state}</p>
       </div>
     );
   }
 
-  return (
-    <div className="gantt-wrapper">
-      {/* Top Toolbar */}
-      <div className="gantt-toolbar">
-        <div className="gantt-toolbar-left">
-          <span className={`gantt-mode-badge ${canDrag ? "editable" : "readonly"}`}>
-            <span className="gantt-mode-dot" />
-            {canDrag
-              ? "Drag & Drop ativo — arraste os blocos ou as bordas"
-              : "Modo somente leitura"}
-          </span>
-        </div>
+  const modeLabels: Record<ViewMode, string> = {
+    day: labels.day,
+    week: labels.week,
+    month: labels.month,
+  };
 
-        <div className="gantt-toolbar-right">
-          {showToday && (
-            <button
-              type="button"
-              className="gantt-btn"
-              onClick={() => scrollToDate(today)}
-              title="Ir para hoje"
-            >
-              Hoje
-            </button>
-          )}
-          <div className="gantt-segmented" role="group" aria-label="Zoom do Gantt">
-            {(["day", "week", "month"] as ViewMode[]).map((mode) => (
+  return (
+    <div className="gantt-wrapper" style={wrapperStyle}>
+      {/* Top Toolbar */}
+      {showToolbar && (
+        <div className="gantt-toolbar">
+          <div className="gantt-toolbar-left">
+            <span className={`gantt-mode-badge ${canDrag ? "editable" : "readonly"}`}>
+              <span className="gantt-mode-dot" />
+              {canDrag ? labels.editable_badge : labels.readonly_badge}
+            </span>
+          </div>
+
+          <div className="gantt-toolbar-right">
+            {showToday && (
               <button
-                key={mode}
                 type="button"
-                className={`gantt-seg-btn ${viewMode === mode ? "active" : ""}`}
-                onClick={() => setViewMode(mode)}
+                className="gantt-btn"
+                onClick={() => scrollToDate(today)}
+                title={labels.today}
               >
-                {mode === "day" ? "Dia" : mode === "week" ? "Semana" : "Mês"}
+                {labels.today}
               </button>
-            ))}
+            )}
+            <div className="gantt-segmented" role="group" aria-label="Zoom">
+              {(["day", "week", "month"] as ViewMode[]).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  className={`gantt-seg-btn ${viewMode === mode ? "active" : ""}`}
+                  onClick={() => setViewMode(mode)}
+                >
+                  {modeLabels[mode]}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Scrollable Unified Grid */}
       <div
@@ -407,13 +429,15 @@ export const GanttChart: React.FC<GanttChartProps> = ({
       >
         <div
           className="gantt-canvas"
-          style={{ width: `${SIDEBAR_WIDTH + timelineWidth}px` }}
+          style={{ width: `${sidebarWidth + timelineWidth}px` }}
         >
           {/* Sticky Header */}
           <div className="gantt-header">
-            <div className="gantt-header-sidebar" style={{ width: `${SIDEBAR_WIDTH}px` }}>
-              <span className="gantt-header-title">Tarefa</span>
-              <span className="gantt-header-subtitle">Período</span>
+            <div className="gantt-header-sidebar" style={{ width: `${sidebarWidth}px` }}>
+              <span className="gantt-header-title">{labels.task_header}</span>
+              {showDatesInSidebar && (
+                <span className="gantt-header-subtitle">{labels.period_header}</span>
+              )}
             </div>
 
             <div className="gantt-header-timeline" style={{ width: `${timelineWidth}px` }}>
@@ -477,11 +501,12 @@ export const GanttChart: React.FC<GanttChartProps> = ({
               const barLeft = startOffsetDays * pxPerDay;
               const barWidth = Math.max(pxPerDay, durationDays * pxPerDay);
               const color = getTaskColor(task, idx);
-              const progress =
-                typeof task.progress === "number"
-                  ? Math.max(0, Math.min(100, task.progress))
-                  : 0;
+              const hasProgress = typeof task.progress === "number";
+              const progress = hasProgress
+                ? Math.max(0, Math.min(100, task.progress!))
+                : 0;
               const labelInside = barWidth >= 88;
+              const showMetaRow = showDatesInSidebar || Boolean(task.group);
 
               return (
                 <div
@@ -496,7 +521,7 @@ export const GanttChart: React.FC<GanttChartProps> = ({
                   {/* Sticky Task Sidebar Cell */}
                   <div
                     className="gantt-row-sidebar"
-                    style={{ width: `${SIDEBAR_WIDTH}px` }}
+                    style={{ width: `${sidebarWidth}px` }}
                   >
                     <div className="gantt-task-main">
                       <span
@@ -507,14 +532,23 @@ export const GanttChart: React.FC<GanttChartProps> = ({
                         {task.name}
                       </span>
                     </div>
-                    <div className="gantt-task-meta">
-                      {task.group && <span className="gantt-group-pill">{task.group}</span>}
-                      <span className="gantt-dates-text">
-                        {formatDisplayDate(effectiveStart, locale)}–
-                        {formatDisplayDate(effectiveEnd, locale)}
-                      </span>
-                      <span className="gantt-duration-pill">{durationDays}d</span>
-                    </div>
+                    {showMetaRow && (
+                      <div className="gantt-task-meta">
+                        {task.group && <span className="gantt-group-pill">{task.group}</span>}
+                        {showDatesInSidebar && (
+                          <>
+                            <span className="gantt-dates-text">
+                              {formatDisplayDate(effectiveStart, locale)}–
+                              {formatDisplayDate(effectiveEnd, locale)}
+                            </span>
+                            <span className="gantt-duration-pill">
+                              {durationDays}
+                              {labels.duration_suffix}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {/* Timeline Row Area */}
@@ -563,17 +597,19 @@ export const GanttChart: React.FC<GanttChartProps> = ({
                       style={{
                         left: `${barLeft + 2}px`,
                         width: `${Math.max(12, barWidth - 4)}px`,
-                        height: `${Math.max(24, rowHeight - 16)}px`,
+                        height: `${Math.max(22, rowHeight - 16)}px`,
                         backgroundColor: color,
                       }}
                       onPointerDown={(e) => startInteraction(e, task, "move")}
                       title={`${task.name} (${formatDisplayDate(
                         effectiveStart,
                         locale
-                      )} → ${formatDisplayDate(effectiveEnd, locale)}, ${durationDays}d)`}
+                      )} → ${formatDisplayDate(effectiveEnd, locale)}, ${durationDays}${
+                        labels.duration_suffix
+                      })`}
                     >
                       {/* Progress Fill */}
-                      {showProgress && progress > 0 && (
+                      {showProgress && hasProgress && progress > 0 && (
                         <div
                           className="gantt-bar-progress"
                           style={{ width: `${progress}%` }}
@@ -585,7 +621,7 @@ export const GanttChart: React.FC<GanttChartProps> = ({
                         <div
                           className="gantt-resize-handle left"
                           onPointerDown={(e) => startInteraction(e, task, "resize-start")}
-                          title="Arraste para alterar a data de início"
+                          title={labels.resize_start_title}
                         >
                           <span className="gantt-handle-grip" />
                         </div>
@@ -595,7 +631,9 @@ export const GanttChart: React.FC<GanttChartProps> = ({
                       {labelInside && (
                         <span className="gantt-bar-label">
                           {task.name}
-                          {showProgress && progress > 0 ? ` (${progress}%)` : ""}
+                          {showProgress && hasProgress && progress > 0
+                            ? ` (${progress}%)`
+                            : ""}
                         </span>
                       )}
 
@@ -604,7 +642,7 @@ export const GanttChart: React.FC<GanttChartProps> = ({
                         <div
                           className="gantt-resize-handle right"
                           onPointerDown={(e) => startInteraction(e, task, "resize-end")}
-                          title="Arraste para alterar a data de término"
+                          title={labels.resize_end_title}
                         >
                           <span className="gantt-handle-grip" />
                         </div>
@@ -614,7 +652,8 @@ export const GanttChart: React.FC<GanttChartProps> = ({
                       {isDraggingThis && (
                         <div className="gantt-drag-tooltip">
                           {formatDisplayDate(effectiveStart, locale)} →{" "}
-                          {formatDisplayDate(effectiveEnd, locale)} ({durationDays}d)
+                          {formatDisplayDate(effectiveEnd, locale)} ({durationDays}
+                          {labels.duration_suffix})
                         </div>
                       )}
                     </div>

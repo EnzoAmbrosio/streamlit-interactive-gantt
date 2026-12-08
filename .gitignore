@@ -6,8 +6,12 @@ dist/
 wheels/
 *.egg-info
 
-# Virtual environments
+# Virtual environments & caches
 .venv
+.pytest_cache/
+
+# Local demo runtime data
+data/
 
 # Frontend
 streamlit_gantt/frontend/node_modules/

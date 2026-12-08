@@ -1,17 +1,44 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GanttChart } from "./GanttChart";
 import { setComponentValue, setFrameHeight, useStreamlitRender } from "./streamlit";
-import type { GanttArgs, GanttChangeEvent, GanttComponentValue, GanttTask } from "./types";
+import type {
+  GanttArgs,
+  GanttChangeEvent,
+  GanttComponentValue,
+  GanttLabels,
+  GanttTask,
+} from "./types";
+
+const DEFAULT_LABELS_PT: GanttLabels = {
+  task_header: "Tarefa",
+  period_header: "Período",
+  today: "Hoje",
+  day: "Dia",
+  week: "Semana",
+  month: "Mês",
+  editable_badge: "Drag & Drop ativo — arraste os blocos ou as bordas",
+  readonly_badge: "Modo somente leitura",
+  empty_state: "Nenhuma tarefa configurada.",
+  resize_start_title: "Arraste para alterar a data de início",
+  resize_end_title: "Arraste para alterar a data de término",
+  duration_suffix: "d",
+};
 
 const FALLBACK_ARGS: GanttArgs = {
   tasks: [],
+  input_signature: "",
   draggable: true,
   view_mode: "day",
-  show_progress: true,
+  show_progress: false,
   show_today: true,
+  show_toolbar: true,
+  show_dates_in_sidebar: true,
+  sidebar_width: 250,
   locale: "pt-BR",
   row_height: 46,
   height: null,
+  color_palette: null,
+  labels: null,
 };
 
 export const App: React.FC = () => {
@@ -21,18 +48,21 @@ export const App: React.FC = () => {
   const disabled = renderData?.disabled ?? false;
 
   const [localTasks, setLocalTasks] = useState<GanttTask[]>(args.tasks ?? []);
-  const lastPropsSignatureRef = useRef<string>("");
+  const lastInputSignatureRef = useRef<string>("");
+  const currentInputSignatureRef = useRef<string>(args.input_signature ?? "");
   const rootRef = useRef<HTMLDivElement | null>(null);
 
-  // Sync local state whenever Streamlit sends a new tasks list
+  // Sync local state ONLY when Python sends a genuinely different input dataset
+  // (preserves user drags in simple stateless Streamlit apps that pass the same df!)
   useEffect(() => {
-    const incoming = args.tasks ?? [];
-    const signature = JSON.stringify(incoming);
-    if (signature !== lastPropsSignatureRef.current) {
-      lastPropsSignatureRef.current = signature;
-      setLocalTasks(incoming);
+    const incomingSignature = args.input_signature ?? JSON.stringify(args.tasks ?? []);
+    currentInputSignatureRef.current = incomingSignature;
+
+    if (incomingSignature !== lastInputSignatureRef.current) {
+      lastInputSignatureRef.current = incomingSignature;
+      setLocalTasks(args.tasks ?? []);
     }
-  }, [args.tasks]);
+  }, [args.tasks, args.input_signature]);
 
   // Apply Streamlit theme variables dynamically
   useEffect(() => {
@@ -91,26 +121,36 @@ export const App: React.FC = () => {
     observer.observe(el);
 
     return () => observer.disconnect();
-  }, [args.height, localTasks.length]);
+  }, [args.height, localTasks.length, args.show_toolbar, args.row_height]);
+
+  const mergedLabels = useMemo<GanttLabels>(
+    () => ({
+      ...DEFAULT_LABELS_PT,
+      ...(args.labels ?? {}),
+    }),
+    [args.labels]
+  );
 
   const handleTasksChange = useCallback(
     (updatedTasks: GanttTask[], change: GanttChangeEvent) => {
       setLocalTasks(updatedTasks);
-      lastPropsSignatureRef.current = JSON.stringify(updatedTasks);
 
       const payload: GanttComponentValue = {
         tasks: updatedTasks,
         last_change: change,
         event_id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        input_signature: currentInputSignatureRef.current,
       };
       setComponentValue(payload);
     },
     []
   );
 
-  // When explicit height is given, cap the inner scroll area so toolbar stays visible
+  const toolbarHeight = args.show_toolbar === false ? 0 : 52;
   const maxBodyHeight =
-    typeof args.height === "number" && args.height > 80 ? args.height - 52 : null;
+    typeof args.height === "number" && args.height > toolbarHeight + 40
+      ? args.height - toolbarHeight
+      : null;
 
   return (
     <div ref={rootRef} style={{ width: "100%" }}>
@@ -119,11 +159,16 @@ export const App: React.FC = () => {
         draggable={args.draggable ?? true}
         disabled={disabled}
         initialViewMode={args.view_mode ?? "day"}
-        showProgress={args.show_progress ?? true}
+        showProgress={args.show_progress ?? false}
         showToday={args.show_today ?? true}
+        showToolbar={args.show_toolbar ?? true}
+        showDatesInSidebar={args.show_dates_in_sidebar ?? true}
+        sidebarWidth={args.sidebar_width ?? 250}
         locale={args.locale ?? "pt-BR"}
         rowHeight={args.row_height ?? 46}
         maxBodyHeight={maxBodyHeight}
+        colorPalette={args.color_palette ?? null}
+        labels={mergedLabels}
         onTasksChange={handleTasksChange}
       />
     </div>

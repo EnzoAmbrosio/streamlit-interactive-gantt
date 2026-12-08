@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: streamlit_gantt/frontend/package-lock.json
+
+      - name: Build frontend
+        working-directory: streamlit_gantt/frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Setup Python
+        run: uv python install 3.12
+
+      - name: Install dependencies & run tests
+        run: |
+          uv sync --group dev
+          uv run pytest -v
+
+      - name: Build wheel and sdist
+        run: uv build
+
+      - name: Verify wheel contains compiled frontend assets
+        run: |
+          uv run python -c "
+          import glob, zipfile
+          wheels = glob.glob('dist/*.whl')
+          assert len(wheels) == 1, f'Expected 1 wheel, found {wheels}'
+          with zipfile.ZipFile(wheels[0]) as zf:
+              names = zf.namelist()
+          assert any(n.endswith('streamlit_gantt/frontend/dist/index.html') for n in names), 'Missing frontend/dist/index.html in wheel'
+          assert any(n.endswith('streamlit_gantt/py.typed') for n in names), 'Missing py.typed in wheel'
+          assert not any('node_modules' in n for n in names), 'node_modules must not be packaged'
+          print(f'Verified wheel: {wheels[0]} ({len(names)} files)')
+          "
