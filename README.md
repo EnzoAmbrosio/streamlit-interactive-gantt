@@ -2,37 +2,39 @@
 
 [![PyPI version](https://img.shields.io/pypi/v/streamlit-interactive-gantt.svg)](https://pypi.org/project/streamlit-interactive-gantt/)
 [![Python versions](https://img.shields.io/pypi/pyversions/streamlit-interactive-gantt.svg)](https://pypi.org/project/streamlit-interactive-gantt/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/EnzoAmbrosio/streamlit-interactive-gantt/blob/main/LICENSE)
 
-Componente customizado de **Gantt Chart interativo** para **Streamlit** com **drag-and-drop** (mover blocos e redimensionar datas pelas bordas) e compatibilidade nativa com **pandas**.
+**English** | [Português (Brasil)](https://github.com/EnzoAmbrosio/streamlit-interactive-gantt/blob/main/README.pt-BR.md)
 
-## Principais recursos
+An interactive **Gantt Chart** custom component for **Streamlit** featuring **drag-and-drop** task scheduling (move bars and resize start/end dates from edges) with native **pandas** compatibility.
 
-- **Drag & Drop interativo** (opcional via `draggable=True/False`):
-  - Arraste o corpo do bloco para mover datas mantendo a duração.
-  - Arraste a borda esquerda ou direita para ajustar início/término.
-  - Tooltip em tempo real com datas e duração durante a interação.
-- **Compatibilidade total com `pandas`**:
-  - Apenas 3 colunas são obrigatórias (`name`, `start`, `end` — ou qualquer nome configurado).
-  - Colunas opcionais (`id`, `group`, `progress`, `color`) são desativadas por padrão (`None`).
-  - O retorno `resultado.df` preserva **nomes originais das colunas**, **colunas extras**, **índice original** e **tipos de data** (`datetime64`, `datetime64[tz]`, `datetime.date` ou `str`).
-- **Configurável e leve**:
-  - Escalas **Dia**, **Semana** e **Mês**, linha de **Hoje**, barra de ferramentas opcional, largura da lateral configurável, paleta/mapa de cores, suporte a `pt-BR` / `en-US` e adaptação automática ao tema claro/escuro do Streamlit.
-  - Frontend React/TypeScript já compilado no pacote (sem necessidade de Node.js para usar).
+## Key features
 
-## Instalação
+- **Interactive Drag & Drop** (toggleable via `draggable=True/False`):
+  - Drag a bar body to shift start and end dates while preserving duration.
+  - Drag the left or right edge handle to resize task duration.
+  - Live tooltip showing updated dates and duration while dragging.
+- **Full `pandas` compatibility**:
+  - Only 3 columns are required (`name`, `start`, `end` — or any custom column names you specify).
+  - Optional columns (`id`, `group`, `progress`, `color`) are disabled by default (`None`).
+  - `result.df` preserves **original column names**, **extra columns**, **original index**, and **original date dtypes** (`datetime64`, `datetime64[tz]`, `datetime.date`, or `str`).
+- **Configurable & lightweight**:
+  - **Day**, **Week**, and **Month** zoom scales, **Today** indicator line, optional toolbar, configurable sidebar width, custom color palettes/maps, built-in `en-US` / `pt-BR` labels, and automatic Streamlit light/dark theme adaptation.
+  - Pre-built React/TypeScript frontend bundled in the wheel (no Node.js required at runtime).
+
+## Installation
 
 ```bash
 pip install streamlit-interactive-gantt
 ```
 
-Ou com [`uv`](https://docs.astral.sh/uv/):
+Or with [`uv`](https://docs.astral.sh/uv/):
 
 ```bash
 uv add streamlit-interactive-gantt
 ```
 
-## Uso rápido (exemplo mínimo)
+## Quick start (minimal example)
 
 ```python
 import pandas as pd
@@ -40,57 +42,57 @@ import streamlit as st
 from streamlit_gantt import st_gantt
 
 df = pd.DataFrame({
-    "tarefa": ["Planejamento", "Desenvolvimento", "Testes", "Deploy"],
-    "inicio": pd.to_datetime(["2026-12-08", "2026-12-11", "2026-12-17", "2026-12-21"]),
-    "fim": pd.to_datetime(["2026-12-10", "2026-12-16", "2026-12-20", "2026-12-22"]),
-    "responsavel": ["Ana", "Bruno", "Carla", "Diego"],  # colunas extras são preservadas
+    "task": ["Planning", "Development", "Testing", "Deploy"],
+    "start": pd.to_datetime(["2026-12-08", "2026-12-11", "2026-12-17", "2026-12-21"]),
+    "end": pd.to_datetime(["2026-12-10", "2026-12-16", "2026-12-20", "2026-12-22"]),
+    "owner": ["Alice", "Bob", "Carol", "Dave"],  # extra columns are preserved
 })
 
-resultado = st_gantt(df, name_col="tarefa", start_col="inicio", end_col="fim")
+result = st_gantt(df, name_col="task", start_col="start", end_col="end", locale="en-US")
 
-st.dataframe(resultado.df)
+st.dataframe(result.df)
 
 st.download_button(
-    "Baixar CSV",
-    data=resultado.to_csv(index=False),
-    file_name="cronograma.csv",
+    "Download CSV",
+    data=result.to_csv(index=False),
+    file_name="schedule.csv",
     mime="text/csv",
 )
 ```
 
-## Retorno (`GanttResult`)
+## Return value (`GanttResult`)
 
-`st_gantt(...)` sempre retorna um objeto `GanttResult`:
+`st_gantt(...)` always returns a `GanttResult` dataclass:
 
-| Atributo / Método | Descrição |
+| Attribute / Method | Description |
 | --- | --- |
-| `df` | `pd.DataFrame` atualizado preservando schema, colunas extras, índice e tipos de data. |
-| `tasks` | Lista normalizada de dicionários das tarefas. |
-| `changed` | `True` quando há alterações de drag/resize aplicadas sobre os dados de entrada. |
-| `last_change` | `GanttChange` com `task_id`, `task_name`, `action`, `old_start`, `old_end`, `new_start`, `new_end`. |
-| `event_id` | Identificador único da última interação do usuário. |
-| `to_json(path=None)` | Retorna JSON ou salva em arquivo quando `path` é informado. |
-| `to_csv(path=None, index=False)` | Retorna CSV ou salva em arquivo quando `path` é informado. |
+| `df` | Updated `pd.DataFrame` preserving original schema, extra columns, index, and date dtypes. |
+| `tasks` | Normalized list of task dictionaries. |
+| `changed` | `True` when drag/resize edits are active relative to the input data. |
+| `last_change` | `GanttChange` with `task_id`, `task_name`, `action`, `old_start`, `old_end`, `new_start`, `new_end`. |
+| `event_id` | Unique identifier for the latest user interaction event. |
+| `to_json(path=None)` | Returns JSON string or writes directly to `path` if provided. |
+| `to_csv(path=None, index=False)` | Returns CSV string or writes directly to `path` if provided. |
 
-## Configuração completa
+## Full configuration
 
 ```python
-resultado = st_gantt(
+result = st_gantt(
     df,
-    # Colunas obrigatórias
-    name_col="tarefa",
-    start_col="inicio",
-    end_col="fim",
-    # Colunas opcionais (None desabilita)
+    # Required columns
+    name_col="task",
+    start_col="start",
+    end_col="end",
+    # Optional columns (None disables them)
     id_col=None,
-    group_col="equipe",
-    progress_col="progresso",
+    group_col="team",
+    progress_col="progress",
     color_col=None,
     color_map={"Backend": "#10b981", "Design": "#8b5cf6"},
-    # Comportamento e aparência
+    # Behavior & appearance
     draggable=True,
     view_mode="day",              # "day" | "week" | "month"
-    show_progress=None,           # padrão: True se progress_col != None
+    show_progress=None,           # defaults to True when progress_col is set
     show_today=True,
     show_toolbar=True,
     show_dates_in_sidebar=True,
@@ -98,24 +100,24 @@ resultado = st_gantt(
     row_height=46,
     height=None,
     color_palette=None,
-    locale="pt-BR",               # "pt-BR" | "en-US"
-    labels={"task_header": "Entrega"},
-    key="meu_gantt",
+    locale="en-US",               # "en-US" | "pt-BR"
+    labels={"task_header": "Deliverable"},
+    key="my_gantt",
 )
 ```
 
-## Executando os exemplos deste repositório
+## Running the repository examples
 
 ```bash
 uv sync
-uv run streamlit run main.py   # exemplo mínimo
-uv run streamlit run app.py    # app completo com tabela editável, importação e salvamento
+uv run streamlit run main.py   # minimal example
+uv run streamlit run app.py    # full demo with editable table, import, and persistence
 ```
 
-## Testes e desenvolvimento
+## Testing & development
 
-Veja [CONTRIBUTING.md](CONTRIBUTING.md) para instruções de testes, desenvolvimento do frontend e build do pacote.
+See [CONTRIBUTING.md](https://github.com/EnzoAmbrosio/streamlit-interactive-gantt/blob/main/CONTRIBUTING.md) for instructions on running tests, developing the frontend, and building the package.
 
-## Licença
+## License
 
-Distribuído sob a licença MIT. Veja [LICENSE](LICENSE) para mais detalhes.
+Distributed under the MIT License. See [LICENSE](https://github.com/EnzoAmbrosio/streamlit-interactive-gantt/blob/main/LICENSE) for details.
